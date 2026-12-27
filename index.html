@@ -1,0 +1,2559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>雙人記帳本 — 日期、金額、項目與即時結算</title>
+  <meta name="description" content="簡潔好用的雙人記帳網頁，支援記錄日期、金額、名稱、付款人、計算機與 Google 試算表即時同步。" />
+  <meta name="theme-color" content="#2d6a56" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="雙人記帳本" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-soft: #faf9f6;
+      --border: #e3dfd6;
+      --border-subtle: #edeae3;
+      --text: #1f2421;
+      --text-muted: #666c67;
+      --placeholder: #9aa09b;
+      --primary: #2d6a56;
+      --primary-hover: #245646;
+      --primary-fg: #ffffff;
+      --secondary: #efece4;
+      --secondary-hover: #e5e1d7;
+      --person-a: #2d6a56;
+      --person-b: #c26449;
+      --success: #2a7b58;
+      --error: #c23b3b;
+      --shadow-sm: 0 1px 2px rgba(24, 28, 25, 0.04);
+      --shadow-md: 0 8px 28px rgba(24, 28, 25, 0.08);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161817;
+        --surface: #1e211f;
+        --surface-soft: #191c1a;
+        --border: #2d322f;
+        --border-subtle: #252927;
+        --text: #eef0ee;
+        --text-muted: #98a09a;
+        --placeholder: #68706a;
+        --primary: #4c9f83;
+        --primary-hover: #5cb093;
+        --primary-fg: #0e1714;
+        --secondary: #262a28;
+        --secondary-hover: #303532;
+        --person-a: #5bb092;
+        --person-b: #df8265;
+        --success: #5cb88a;
+        --error: #e06363;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+        --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 840px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 32px 24px 48px;
+        gap: 20px;
+      }
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Cards */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-pad {
+      padding: 18px;
+    }
+
+    @media (min-width: 640px) {
+      .card-pad {
+        padding: 22px;
+      }
+    }
+
+    /* Buttons */
+    button, .btn-label {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 550;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--secondary);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--secondary-hover);
+    }
+
+    .btn-sm {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-danger {
+      background-color: var(--error);
+      color: #ffffff;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--secondary);
+      color: var(--text);
+    }
+
+    .icon-btn.danger:hover {
+      color: var(--error);
+    }
+
+    .btn-label-text {
+      display: none;
+    }
+
+    @media (min-width: 640px) {
+      .btn-label-text {
+        display: inline;
+      }
+    }
+
+    /* Summary */
+    .summary-top {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .summary-top {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .scope-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .settlement-headline {
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    @media (min-width: 640px) {
+      .settlement-headline {
+        font-size: 25px;
+      }
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .metrics-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+    }
+
+    .metric-box {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .metric-label-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .dot-a { background-color: var(--person-a); }
+    .dot-b { background-color: var(--person-b); }
+
+    .metric-value {
+      font-size: 18px;
+      font-weight: 650;
+      margin-top: 3px;
+      letter-spacing: -0.01em;
+    }
+
+    .metric-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .ratio-bar {
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin-top: 14px;
+      background-color: var(--secondary);
+    }
+
+    .ratio-a {
+      background-color: var(--person-a);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .ratio-b {
+      background-color: var(--person-b);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .confirm-bar {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background-color: color-mix(in srgb, var(--primary) 9%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    @media (min-width: 640px) {
+      .confirm-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .confirm-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Form */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .link-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 550;
+    }
+
+    .link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid {
+        grid-template-columns: 3fr 5fr 4fr;
+      }
+    }
+
+    .amount-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .amount-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .calc-toggle {
+      height: 39px;
+      padding: 0 11px;
+      flex-shrink: 0;
+    }
+
+    .calc-panel {
+      margin-top: 12px;
+      margin-left: auto;
+      width: 100%;
+      max-width: 340px;
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .calc-screen {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .calc-expr {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: right;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .calc-expr::placeholder {
+      color: var(--placeholder);
+    }
+
+    .calc-preview {
+      text-align: right;
+      font-size: 17px;
+      font-weight: 650;
+      color: var(--primary);
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .calc-key {
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 550;
+      transition: background-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .calc-key:hover {
+      background-color: var(--secondary);
+    }
+
+    .calc-key:active {
+      transform: scale(0.96);
+    }
+
+    .calc-key.op {
+      color: var(--primary);
+      font-size: 17px;
+      font-weight: 650;
+      background-color: var(--secondary);
+    }
+
+    .calc-key.action {
+      height: 40px;
+      font-size: 13px;
+    }
+
+    .calc-key.apply {
+      grid-column: span 2;
+      height: 40px;
+      font-size: 13px;
+      font-weight: 650;
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .calc-key.apply:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .calc-hint {
+      margin: 0;
+      font-size: 12px;
+      text-align: right;
+      color: var(--error);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label, .field-label {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--text-muted);
+    }
+
+    .input {
+      width: 100%;
+      background-color: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .input::placeholder {
+      color: var(--placeholder);
+    }
+
+    .input:focus {
+      outline: none;
+      background-color: var(--surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+
+    .input-sm {
+      padding: 7px 10px;
+      font-size: 12.5px;
+      border-radius: var(--radius-sm);
+    }
+
+    .form-bottom {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .form-bottom {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .seg-row {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .seg-row {
+        flex-direction: row;
+        align-items: flex-end;
+      }
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background-color: var(--secondary);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .seg-group {
+        width: auto;
+      }
+    }
+
+    .seg-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 550;
+      padding: 6px 12px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn[data-active="true"] {
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    .form-error {
+      margin: 10px 0 0;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--error);
+    }
+
+    /* List */
+    .list-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .list-header {
+        padding: 16px 22px;
+      }
+    }
+
+    .list-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .list-title-row h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      display: inline;
+    }
+
+    .count-muted {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: 8px;
+    }
+
+    .filters-grid {
+      display: none;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .filters-grid.open {
+      display: grid;
+    }
+
+    @media (min-width: 640px) {
+      .mobile-filter-toggle {
+        display: none;
+      }
+      .filters-grid {
+        display: grid;
+        grid-template-columns: 5fr 3fr 2fr 2fr;
+      }
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-wrap .input {
+      padding-left: 30px;
+    }
+
+    .sample-banner {
+      padding: 9px 18px;
+      font-size: 12px;
+      background-color: var(--surface-soft);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text-muted);
+    }
+
+    @media (min-width: 640px) {
+      .sample-banner {
+        padding: 9px 22px;
+      }
+    }
+
+    .day-header {
+      padding: 7px 18px;
+      background-color: var(--surface-soft);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 550;
+    }
+
+    @media (min-width: 640px) {
+      .day-header {
+        padding: 7px 22px;
+      }
+    }
+
+    .record-row {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: background-color 0.12s ease;
+    }
+
+    .record-row:last-child {
+      border-bottom: none;
+    }
+
+    .record-row:hover {
+      background-color: color-mix(in srgb, var(--text) 2.5%, transparent);
+    }
+
+    .record-row.settled {
+      opacity: 0.62;
+    }
+
+    @media (min-width: 640px) {
+      .record-row {
+        padding: 13px 22px;
+      }
+    }
+
+    .record-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .record-title-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .record-name {
+      font-size: 14px;
+      font-weight: 550;
+      word-break: break-word;
+    }
+
+    .record-row.settled .record-name {
+      text-decoration: line-through;
+    }
+
+    .badge {
+      font-size: 12px;
+      line-height: 1;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+
+    .badge-a {
+      background-color: color-mix(in srgb, var(--person-a) 13%, transparent);
+      color: var(--person-a);
+      border: 1px solid color-mix(in srgb, var(--person-a) 28%, transparent);
+    }
+
+    .badge-b {
+      background-color: color-mix(in srgb, var(--person-b) 13%, transparent);
+      color: var(--person-b);
+      border: 1px solid color-mix(in srgb, var(--person-b) 28%, transparent);
+    }
+
+    .badge-muted {
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .badge-settled {
+      background-color: color-mix(in srgb, var(--success) 13%, transparent);
+      color: var(--success);
+    }
+
+    .record-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .record-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .record-amount {
+      font-size: 15px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .empty-state {
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state p {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding-top: 4px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(12, 16, 14, 0.48);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .names-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .modal-divider {
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .backup-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .danger-confirm {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background-color: color-mix(in srgb, var(--error) 9%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--error) 28%, var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    /* Toast */
+    .toast-root {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background-color: var(--text);
+      color: var(--bg);
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      font-weight: 550;
+      box-shadow: var(--shadow-md);
+      animation: toastIn 0.2s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Sync bar */
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .sync-status-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: 12px;
+      text-align: left;
+      min-width: 0;
+    }
+
+    .sync-status-btn:hover {
+      color: var(--text);
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background-color: var(--placeholder);
+    }
+
+    .sync-dot.connected { background-color: var(--success); }
+    .sync-dot.syncing { background-color: var(--primary); animation: pulse 1.1s ease-in-out infinite; }
+    .sync-dot.error { background-color: var(--error); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .sync-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .sync-hint-box {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .sync-hint-box a {
+      color: var(--primary);
+      font-weight: 550;
+      text-decoration: none;
+    }
+
+    .sync-hint-box a:hover {
+      text-decoration: underline;
+    }
+
+    .modal-card {
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            <path d="M9 10h6" />
+            <path d="M9 14h4" />
+          </svg>
+        </div>
+        <div>
+          <h1>雙人記帳本</h1>
+          <p>快速記錄日期、金額與項目，自動計算雙方結算金額</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-export-csv" type="button" class="btn btn-secondary btn-sm" title="匯出 CSV">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="btn-label-text">匯出 CSV</span>
+        </button>
+        <button id="btn-open-settings" type="button" class="btn btn-secondary btn-sm" title="成員與資料設定">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span class="btn-label-text">成員設定</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cloud Sync Status Bar -->
+    <div id="sync-bar" class="sync-bar">
+      <button id="btn-sync-status" type="button" class="sync-status-btn">
+        <span id="sync-dot" class="sync-dot"></span>
+        <span id="sync-text">本機模式 · 點此連結 Google 試算表</span>
+      </button>
+      <div class="sync-actions">
+        <button id="btn-sync-refresh" type="button" class="btn btn-secondary btn-sm hidden" title="重新從試算表同步">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+          <span>同步</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <section class="card card-pad" aria-label="帳務總覽與結算">
+      <div class="summary-top">
+        <div>
+          <div class="scope-line">
+            <span id="summary-scope-label">全部未結清</span>
+            <span id="unsettled-count-badge" class="tabular-nums">· 0 筆</span>
+          </div>
+          <div id="settlement-headline" class="settlement-headline tabular-nums">目前帳務已結清</div>
+        </div>
+        <button id="btn-settle-up" type="button" class="btn btn-secondary btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          一鍵標記結清
+        </button>
+      </div>
+
+      <div id="settle-confirm-bar" class="confirm-bar hidden">
+        <span id="settle-confirm-text"></span>
+        <div class="confirm-bar-actions">
+          <button id="btn-cancel-settle" type="button" class="btn btn-secondary btn-sm">取消</button>
+          <button id="btn-confirm-settle" type="button" class="btn btn-primary btn-sm">確定結清</button>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">兩人總支出</div>
+          <div id="stat-total" class="metric-value tabular-nums">NT$ 0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">
+            <span class="metric-label-left">
+              <span class="dot dot-a"></span>
+              <span id="stat-name-a">我</span> 先付
+            </span>
+            <span id="stat-pct-a" class="tabular-nums">0%</span>
+          </div>
+          <div id="stat-paid-a" class="metric-value tabular-nums">NT$ 0</div>
+          <div id="stat-share-a" class="metric-sub tabular-nums">應分攤 NT$ 0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">
+            <span class="metric-label-left">
+              <span class="dot dot-b"></span>
+              <span id="stat-name-b">你</span> 先付
+            </span>
+            <span id="stat-pct-b" class="tabular-nums">0%</span>
+          </div>
+          <div id="stat-paid-b" class="metric-value tabular-nums">NT$ 0</div>
+          <div id="stat-share-b" class="metric-sub tabular-nums">應分攤 NT$ 0</div>
+        </div>
+      </div>
+
+      <div class="ratio-bar" aria-hidden="true">
+        <div id="bar-a" class="ratio-a" style="width: 50%;"></div>
+        <div id="bar-b" class="ratio-b" style="width: 50%;"></div>
+      </div>
+    </section>
+
+    <!-- Form -->
+    <section class="card card-pad" aria-label="新增或編輯支出">
+      <div class="section-head">
+        <h2 id="form-heading">新增支出</h2>
+        <button id="btn-cancel-edit" type="button" class="link-btn hidden">取消編輯</button>
+      </div>
+
+      <form id="expense-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="input-date">日期</label>
+            <input id="input-date" type="date" class="input tabular-nums" required />
+          </div>
+          <div class="field">
+            <label for="input-name">項目名稱</label>
+            <input id="input-name" type="text" maxlength="60" class="input" placeholder="例如：午餐拉麵、全聯採買、電影票" required />
+          </div>
+          <div class="field">
+            <label for="input-amount">金額 (NT$)</label>
+            <div class="amount-row">
+              <input id="input-amount" type="text" inputmode="decimal" autocomplete="off" class="input tabular-nums" placeholder="0 或輸入 120+35" required />
+              <button id="btn-toggle-calc" type="button" class="btn btn-secondary btn-sm calc-toggle" aria-expanded="false" aria-controls="calc-panel" title="開啟計算機">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="2" width="16" height="20" rx="2" />
+                  <line x1="8" y1="6" x2="16" y2="6" />
+                  <line x1="8" y1="10" x2="8" y2="10.01" />
+                  <line x1="12" y1="10" x2="12" y2="10.01" />
+                  <line x1="16" y1="10" x2="16" y2="10.01" />
+                  <line x1="8" y1="14" x2="8" y2="14.01" />
+                  <line x1="12" y1="14" x2="12" y2="14.01" />
+                  <line x1="16" y1="14" x2="16" y2="14.01" />
+                  <line x1="8" y1="18" x2="12" y2="18" />
+                  <line x1="16" y1="18" x2="16" y2="18.01" />
+                </svg>
+                <span class="btn-label-text">計算</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="calc-panel" class="calc-panel hidden" aria-label="金額計算機">
+          <div class="calc-screen">
+            <input id="calc-expr" type="text" inputmode="text" autocomplete="off" class="calc-expr tabular-nums" placeholder="輸入算式，例如 120+35×2" aria-label="計算算式" />
+            <div id="calc-preview" class="calc-preview tabular-nums">= 0</div>
+          </div>
+          <div class="calc-grid">
+            <button type="button" data-calc="7" class="calc-key tabular-nums">7</button>
+            <button type="button" data-calc="8" class="calc-key tabular-nums">8</button>
+            <button type="button" data-calc="9" class="calc-key tabular-nums">9</button>
+            <button type="button" data-calc="÷" class="calc-key op">÷</button>
+
+            <button type="button" data-calc="4" class="calc-key tabular-nums">4</button>
+            <button type="button" data-calc="5" class="calc-key tabular-nums">5</button>
+            <button type="button" data-calc="6" class="calc-key tabular-nums">6</button>
+            <button type="button" data-calc="×" class="calc-key op">×</button>
+
+            <button type="button" data-calc="1" class="calc-key tabular-nums">1</button>
+            <button type="button" data-calc="2" class="calc-key tabular-nums">2</button>
+            <button type="button" data-calc="3" class="calc-key tabular-nums">3</button>
+            <button type="button" data-calc="-" class="calc-key op">−</button>
+
+            <button type="button" data-calc="0" class="calc-key tabular-nums">0</button>
+            <button type="button" data-calc="." class="calc-key">.</button>
+            <button type="button" data-calc="backspace" class="calc-key" aria-label="退格">⌫</button>
+            <button type="button" data-calc="+" class="calc-key op">+</button>
+
+            <button type="button" data-calc="clear" class="calc-key action">清除</button>
+            <button type="button" data-calc="equals" class="calc-key action">=</button>
+            <button type="button" data-calc="apply" class="calc-key apply">套用金額</button>
+          </div>
+          <p id="calc-hint" class="calc-hint hidden"></p>
+        </div>
+
+        <div class="form-bottom">
+          <div class="seg-row">
+            <div class="field">
+              <span class="field-label">誰先付款</span>
+              <div class="seg-group" role="group" aria-label="誰先付款">
+                <button type="button" class="seg-btn" data-payer="A" data-active="true">
+                  <span class="dot dot-a"></span>
+                  <span id="payer-label-a">我</span>
+                </button>
+                <button type="button" class="seg-btn" data-payer="B" data-active="false">
+                  <span class="dot dot-b"></span>
+                  <span id="payer-label-b">你</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">分攤方式</span>
+              <div class="seg-group" role="group" aria-label="分攤方式">
+                <button type="button" class="seg-btn" data-split="equal" data-active="true">各付一半</button>
+                <button type="button" class="seg-btn" data-split="other" data-active="false">幫對方付</button>
+                <button type="button" class="seg-btn" data-split="self" data-active="false">自己付</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-submit" type="submit" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span id="submit-label">加入帳本</span>
+          </button>
+        </div>
+
+        <p id="form-error" class="form-error hidden" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Records -->
+    <section class="card" style="overflow: hidden;" aria-label="帳務明細">
+      <div class="list-header">
+        <div class="list-title-row">
+          <div>
+            <h2>帳務明細</h2>
+            <span id="list-count" class="count-muted tabular-nums">0 筆</span>
+          </div>
+          <button id="btn-toggle-filters" type="button" class="btn btn-secondary btn-sm mobile-filter-toggle">
+            篩選
+          </button>
+        </div>
+
+        <div id="filter-controls" class="filters-grid">
+          <div class="search-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input id="filter-search" type="search" class="input input-sm" placeholder="搜尋項目名稱…" />
+          </div>
+          <select id="filter-month" aria-label="月份篩選" class="input input-sm">
+            <option value="all">全部月份</option>
+          </select>
+          <select id="filter-payer" aria-label="付款人篩選" class="input input-sm">
+            <option value="all">全部成員</option>
+            <option value="A">我</option>
+            <option value="B">你</option>
+          </select>
+          <select id="filter-status" aria-label="結清狀態篩選" class="input input-sm">
+            <option value="all">全部狀態</option>
+            <option value="unsettled">未結清</option>
+            <option value="settled">已結清</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="sample-banner" class="sample-banner hidden">
+        <span>目前顯示範例資料，方便預覽結算效果。</span>
+        <button id="btn-clear-sample" type="button" class="link-btn">清空全部重新開始</button>
+      </div>
+
+      <div id="records-container"></div>
+    </section>
+
+    <footer class="footer">
+      資料自動儲存在此瀏覽器中 · 可隨時透過右上角「匯出 CSV」備份
+    </footer>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="settings-title">成員與資料設定</h3>
+        <button id="btn-close-settings" type="button" class="icon-btn" aria-label="關閉">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="names-grid">
+          <div class="field">
+            <label for="setting-name-a" style="display: inline-flex; align-items: center; gap: 6px;">
+              <span class="dot dot-a"></span> 成員一
+            </label>
+            <input id="setting-name-a" type="text" maxlength="12" class="input" />
+          </div>
+          <div class="field">
+            <label for="setting-name-b" style="display: inline-flex; align-items: center; gap: 6px;">
+              <span class="dot dot-b"></span> 成員二
+            </label>
+            <input id="setting-name-b" type="text" maxlength="12" class="input" />
+          </div>
+        </div>
+
+        <div class="modal-divider">
+          <span class="field-label">Google 試算表同步（雙手機共用）</span>
+          <div class="sync-hint-box">
+            專屬試算表已建立：
+            <a href="https://docs.google.com/spreadsheets/d/16HXNs7kaMbsPWz9cUNGjYJ9fpl_YanaAdHnfSpRhYn8/edit" target="_blank" rel="noopener noreferrer">開啟「雙人記帳本」試算表</a>
+            <br />
+            在試算表「擴充功能 → Apps Script」貼上 <code>Code.gs</code> 並部署為網頁應用程式後，將產生的 <code>/exec</code> 網址貼到下方即可同步。
+          </div>
+
+          <div class="field">
+            <label for="setting-api-url">Apps Script 網頁應用程式網址</label>
+            <input id="setting-api-url" type="url" class="input input-sm" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <label for="setting-api-token">同步密碼（選填，若 Code.gs 留空則免填）</label>
+            <input id="setting-api-token" type="password" class="input input-sm" placeholder="選填" autocomplete="off" />
+          </div>
+
+          <div class="backup-actions">
+            <button id="btn-test-sync" type="button" class="btn btn-primary btn-sm">連線並同步</button>
+            <button id="btn-copy-share-link" type="button" class="btn btn-secondary btn-sm hidden">複製分享網址</button>
+            <button id="btn-push-local" type="button" class="btn btn-secondary btn-sm hidden">上傳本機紀錄</button>
+            <button id="btn-disconnect-sync" type="button" class="btn btn-secondary btn-sm hidden">中斷連線</button>
+          </div>
+          <p id="sync-modal-msg" class="hidden" style="margin:0; font-size:12px;"></p>
+        </div>
+
+        <div class="modal-divider">
+          <span class="field-label">資料備份與重置</span>
+          <div class="backup-actions">
+            <button id="btn-export-json" type="button" class="btn btn-secondary btn-sm">匯出 JSON 備份</button>
+            <label class="btn btn-secondary btn-sm btn-label">
+              匯入 JSON
+              <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="btn-reset-demo" type="button" class="btn btn-secondary btn-sm">載入範例資料</button>
+          </div>
+
+          <button id="btn-ask-clear-all" type="button" class="link-btn" style="color: var(--error); align-self: flex-start;">
+            清空所有記帳資料…
+          </button>
+
+          <div id="clear-all-confirm" class="danger-confirm hidden">
+            <span>確定要刪除全部資料？此動作無法復原。</span>
+            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+              <button id="btn-cancel-clear-all" type="button" class="btn btn-secondary btn-sm">取消</button>
+              <button id="btn-confirm-clear-all" type="button" class="btn btn-danger btn-sm">確定清空</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btn-cancel-settings" type="button" class="btn btn-secondary btn-sm">取消</button>
+        <button id="btn-save-settings" type="button" class="btn btn-primary btn-sm">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'duo_ledger_v1';
+
+      const todayStr = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      const shiftDateStr = (daysAgo) => {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      const uid = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+      const createDemoData = () => ([
+        { id: uid(), date: shiftDateStr(0), name: '全聯日常採買', amount: 860, payer: 'A', split: 'equal', settled: false },
+        { id: uid(), date: shiftDateStr(1), name: '晚餐拉麵', amount: 540, payer: 'B', split: 'equal', settled: false },
+        { id: uid(), date: shiftDateStr(2), name: '咖啡與甜點', amount: 320, payer: 'A', split: 'equal', settled: false },
+        { id: uid(), date: shiftDateStr(4), name: '代購生活用品', amount: 450, payer: 'B', split: 'other', settled: false }
+      ]);
+
+      const defaultState = () => ({
+        names: { A: '我', B: '你' },
+        namesVersion: 3,
+        records: createDemoData(),
+        isSample: true
+      });
+
+      const loadState = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.records)) return defaultState();
+          const savedB = (parsed.names?.B || '你').trim() || '你';
+          const ver = Number(parsed.namesVersion || 1);
+          const migratedB = (ver < 3 && (savedB === '對方' || savedB === 'su3')) ? '你' : savedB;
+          return {
+            names: {
+              A: (parsed.names?.A || '我').trim() || '我',
+              B: migratedB
+            },
+            namesVersion: 3,
+            records: parsed.records
+              .filter(r => r && r.id && r.date && r.name && Number(r.amount) > 0)
+              .map(r => ({
+                id: String(r.id),
+                date: String(r.date),
+                name: String(r.name),
+                amount: Number(r.amount),
+                payer: r.payer === 'B' ? 'B' : 'A',
+                split: ['equal', 'other', 'self'].includes(r.split) ? r.split : 'equal',
+                settled: Boolean(r.settled)
+              })),
+            isSample: Boolean(parsed.isSample)
+          };
+        } catch {
+          return defaultState();
+        }
+      };
+
+      const saveState = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // Ignore storage errors
+        }
+      };
+
+      const SYNC_KEY = 'duo_ledger_sync_v1';
+
+      const loadSyncConfig = () => {
+        try {
+          const raw = localStorage.getItem(SYNC_KEY);
+          if (!raw) return { url: '', token: '' };
+          const parsed = JSON.parse(raw);
+          return {
+            url: String(parsed?.url || '').trim(),
+            token: String(parsed?.token || '').trim()
+          };
+        } catch {
+          return { url: '', token: '' };
+        }
+      };
+
+      const saveSyncConfig = (cfg) => {
+        try {
+          localStorage.setItem(SYNC_KEY, JSON.stringify(cfg));
+        } catch {
+          // Ignore storage errors
+        }
+      };
+
+      // Support auto-configuring from shareable URL (?api=...&token=...)
+      let syncConfig = loadSyncConfig();
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramApi = params.get('api');
+        if (paramApi && paramApi.startsWith('https://script.google.com/')) {
+          syncConfig = {
+            url: paramApi.trim(),
+            token: (params.get('token') || '').trim()
+          };
+          saveSyncConfig(syncConfig);
+          params.delete('api');
+          params.delete('token');
+          const newQs = params.toString();
+          const cleanUrl = window.location.pathname + (newQs ? `?${newQs}` : '') + window.location.hash;
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      } catch {
+        // Ignore URL parsing errors
+      }
+
+      let syncStatus = syncConfig.url ? 'idle' : 'off'; // off | idle | syncing | connected | error
+      let lastSyncTime = '';
+      let syncQueue = Promise.resolve();
+
+      let state = loadState();
+      let formPayer = 'A';
+      let formSplit = 'equal';
+      let editingId = null;
+      let pendingDeleteId = null;
+
+      const SPLIT_LABELS = { equal: '各付一半', other: '幫對方付', self: '自己付' };
+      const fmt = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
+      const fmtMoney = (n) => `NT$ ${fmt.format(Math.abs(Math.round(n * 100) / 100))}`;
+      const el = (id) => document.getElementById(id);
+
+      const escapeHtml = (str) => String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+      const showToast = (msg) => {
+        const div = document.createElement('div');
+        div.className = 'toast';
+        div.textContent = msg;
+        el('toast-root').appendChild(div);
+        setTimeout(() => div.remove(), 2400);
+      };
+
+      const getMonthOptions = () => {
+        const months = new Set();
+        state.records.forEach(r => { if (r.date && r.date.length >= 7) months.add(r.date.slice(0, 7)); });
+        return Array.from(months).sort((a, b) => b.localeCompare(a));
+      };
+
+      const formatMonthLabel = (ym) => {
+        const [y, m] = ym.split('-');
+        return `${y} 年 ${Number(m)} 月`;
+      };
+
+      const formatDateShort = (dateStr) => {
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+        return `${parts[0]}/${parts[1]}/${parts[2]} (${weekdays[d.getDay()]})`;
+      };
+
+      const computeMetrics = (records) => {
+        let total = 0, paidA = 0, paidB = 0, shareA = 0, shareB = 0, netB_owes_A = 0;
+        for (const r of records) {
+          const amt = Number(r.amount) || 0;
+          total += amt;
+          if (r.payer === 'A') {
+            paidA += amt;
+            if (r.split === 'equal') { shareA += amt / 2; shareB += amt / 2; netB_owes_A += amt / 2; }
+            else if (r.split === 'other') { shareB += amt; netB_owes_A += amt; }
+            else { shareA += amt; }
+          } else {
+            paidB += amt;
+            if (r.split === 'equal') { shareA += amt / 2; shareB += amt / 2; netB_owes_A -= amt / 2; }
+            else if (r.split === 'other') { shareA += amt; netB_owes_A -= amt; }
+            else { shareB += amt; }
+          }
+        }
+        return { total, paidA, paidB, shareA, shareB, netB_owes_A };
+      };
+
+      const getFilteredRecords = () => {
+        const search = el('filter-search').value.trim().toLowerCase();
+        const month = el('filter-month').value;
+        const payer = el('filter-payer').value;
+        const status = el('filter-status').value;
+        return state.records
+          .filter(r => {
+            if (month !== 'all' && !r.date.startsWith(month)) return false;
+            if (payer !== 'all' && r.payer !== payer) return false;
+            if (status === 'unsettled' && r.settled) return false;
+            if (status === 'settled' && !r.settled) return false;
+            if (search && !r.name.toLowerCase().includes(search)) return false;
+            return true;
+          })
+          .sort((a, b) => (a.date !== b.date ? b.date.localeCompare(a.date) : b.id.localeCompare(a.id)));
+      };
+
+      const getUnsettledInScope = () => {
+        const month = el('filter-month').value;
+        return state.records.filter(r => !r.settled && (month === 'all' || r.date.startsWith(month)));
+      };
+
+      const updateNamesUI = () => {
+        el('stat-name-a').textContent = state.names.A;
+        el('stat-name-b').textContent = state.names.B;
+        el('payer-label-a').textContent = state.names.A;
+        el('payer-label-b').textContent = state.names.B;
+        el('filter-payer').options[1].textContent = state.names.A;
+        el('filter-payer').options[2].textContent = state.names.B;
+      };
+
+      const updateMonthDropdown = () => {
+        const sel = el('filter-month');
+        const prev = sel.value;
+        const months = getMonthOptions();
+        sel.innerHTML = '<option value="all">全部月份</option>';
+        months.forEach(ym => {
+          const opt = document.createElement('option');
+          opt.value = ym;
+          opt.textContent = formatMonthLabel(ym);
+          sel.appendChild(opt);
+        });
+        sel.value = prev && (prev === 'all' || months.includes(prev)) ? prev : 'all';
+      };
+
+      const updateFormSegments = () => {
+        document.querySelectorAll('[data-payer]').forEach(b => b.setAttribute('data-active', b.dataset.payer === formPayer ? 'true' : 'false'));
+        document.querySelectorAll('[data-split]').forEach(b => b.setAttribute('data-active', b.dataset.split === formSplit ? 'true' : 'false'));
+      };
+
+      const renderSummary = () => {
+        const month = el('filter-month').value;
+        el('summary-scope-label').textContent = month === 'all' ? '全部未結清' : `${formatMonthLabel(month)} · 未結清`;
+
+        const unsettled = getUnsettledInScope();
+        el('unsettled-count-badge').textContent = `· ${unsettled.length} 筆`;
+
+        const m = computeMetrics(unsettled);
+        el('stat-total').textContent = fmtMoney(m.total);
+        el('stat-paid-a').textContent = fmtMoney(m.paidA);
+        el('stat-paid-b').textContent = fmtMoney(m.paidB);
+        el('stat-share-a').textContent = `應分攤 ${fmtMoney(m.shareA)}`;
+        el('stat-share-b').textContent = `應分攤 ${fmtMoney(m.shareB)}`;
+
+        const pctA = m.total > 0 ? Math.round((m.paidA / m.total) * 100) : 50;
+        const pctB = m.total > 0 ? 100 - pctA : 50;
+        el('stat-pct-a').textContent = m.total > 0 ? `${pctA}%` : '0%';
+        el('stat-pct-b').textContent = m.total > 0 ? `${pctB}%` : '0%';
+        el('bar-a').style.width = `${pctA}%`;
+        el('bar-b').style.width = `${pctB}%`;
+
+        const headline = el('settlement-headline');
+        if (unsettled.length === 0) {
+          headline.innerHTML = `<span style="color: var(--success);">目前無未結清項目</span>`;
+        } else if (Math.abs(m.netB_owes_A) < 0.005) {
+          headline.innerHTML = `<span style="color: var(--success);">剛好打平，互不相欠</span>`;
+        } else if (m.netB_owes_A > 0) {
+          headline.innerHTML = `${escapeHtml(state.names.B)} 需給 ${escapeHtml(state.names.A)} <span style="color: var(--person-a);">${fmtMoney(m.netB_owes_A)}</span>`;
+        } else {
+          headline.innerHTML = `${escapeHtml(state.names.A)} 需給 ${escapeHtml(state.names.B)} <span style="color: var(--person-b);">${fmtMoney(m.netB_owes_A)}</span>`;
+        }
+
+        el('btn-settle-up').disabled = unsettled.length === 0;
+        if (unsettled.length === 0) el('settle-confirm-bar').classList.add('hidden');
+      };
+
+      const describeItemBalance = (r) => {
+        if (r.settled) return '已結清';
+        const payerName = state.names[r.payer];
+        const otherName = r.payer === 'A' ? state.names.B : state.names.A;
+        if (r.split === 'self') return '不拆帳';
+        if (r.split === 'other') return `${otherName} 應給 ${payerName} ${fmtMoney(r.amount)}`;
+        return `${otherName} 應給 ${payerName} ${fmtMoney(r.amount / 2)}`;
+      };
+
+      const renderList = () => {
+        const filtered = getFilteredRecords();
+        el('list-count').textContent = `${filtered.length} 筆`;
+        el('sample-banner').classList.toggle('hidden', !(state.isSample && state.records.length > 0));
+
+        const container = el('records-container');
+        if (filtered.length === 0) {
+          const hasAny = state.records.length > 0;
+          container.innerHTML = `
+            <div class="empty-state">
+              <strong>${hasAny ? '沒有符合篩選條件的紀錄' : '目前還沒有記帳紀錄'}</strong>
+              <p>${hasAny ? '試著調整搜尋關鍵字或篩選條件。' : '在上方輸入日期、名稱與金額，開始第一筆雙人記帳吧。'}</p>
+            </div>
+          `;
+          return;
+        }
+
+        const groups = new Map();
+        for (const r of filtered) {
+          if (!groups.has(r.date)) groups.set(r.date, []);
+          groups.get(r.date).push(r);
+        }
+
+        const parts = [];
+        for (const [date, items] of groups.entries()) {
+          const daySum = items.reduce((s, x) => s + Number(x.amount), 0);
+          parts.push(`
+            <div class="day-header">
+              <span class="tabular-nums">${escapeHtml(formatDateShort(date))}</span>
+              <span class="tabular-nums">當日小計 ${fmtMoney(daySum)}</span>
+            </div>
+          `);
+
+          for (const r of items) {
+            const payerName = state.names[r.payer];
+            const isDeleting = pendingDeleteId === r.id;
+            parts.push(`
+              <div class="record-row ${r.settled ? 'settled' : ''}">
+                <div class="record-main">
+                  <div class="record-title-line">
+                    <span class="record-name">${escapeHtml(r.name)}</span>
+                    <span class="badge ${r.payer === 'A' ? 'badge-a' : 'badge-b'}">${escapeHtml(payerName)}</span>
+                    ${r.split !== 'equal' ? `<span class="badge badge-muted">${SPLIT_LABELS[r.split]}</span>` : ''}
+                    ${r.settled ? `<span class="badge badge-settled">已結清</span>` : ''}
+                  </div>
+                  <div class="record-sub tabular-nums">${escapeHtml(describeItemBalance(r))}</div>
+                </div>
+                <div class="record-right">
+                  <span class="record-amount tabular-nums">${fmtMoney(r.amount)}</span>
+                  ${isDeleting ? `
+                    <div style="display:flex; gap:4px;">
+                      <button type="button" class="btn btn-danger btn-sm" data-action="confirm-delete" data-id="${escapeHtml(r.id)}">刪除</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="cancel-delete">取消</button>
+                    </div>
+                  ` : `
+                    <div class="row-actions">
+                      <button type="button" class="icon-btn" data-action="toggle-settled" data-id="${escapeHtml(r.id)}" title="${r.settled ? '標記為未結清' : '標記為已結清'}" aria-label="${r.settled ? '標記為未結清' : '標記為已結清'}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${r.settled ? 'var(--success)' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="12" r="9" />
+                          <polyline points="9 12 11.5 14.5 16 9.5" />
+                        </svg>
+                      </button>
+                      <button type="button" class="icon-btn" data-action="edit" data-id="${escapeHtml(r.id)}" title="編輯" aria-label="編輯">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                        </svg>
+                      </button>
+                      <button type="button" class="icon-btn danger" data-action="delete" data-id="${escapeHtml(r.id)}" title="刪除" aria-label="刪除">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6" />
+                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                          <path d="M10 11v6" />
+                          <path d="M14 11v6" />
+                          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                        </svg>
+                      </button>
+                    </div>
+                  `}
+                </div>
+              </div>
+            `);
+          }
+        }
+        container.innerHTML = parts.join('');
+      };
+
+      const renderAll = () => {
+        updateNamesUI();
+        updateMonthDropdown();
+        updateFormSegments();
+        renderSummary();
+        renderList();
+      };
+
+      // Safe recursive-descent arithmetic evaluator (no eval / new Function)
+      const evalArithmetic = (raw, allowTrailingOp = false) => {
+        let s = String(raw ?? '')
+          .replace(/[×xX＊]/g, '*')
+          .replace(/[÷／]/g, '/')
+          .replace(/[−–—－]/g, '-')
+          .replace(/＋/g, '+')
+          .replace(/[,\s]/g, '');
+        if (!s) return { ok: false, error: 'empty' };
+        if (allowTrailingOp) s = s.replace(/[+\-*/]+$/, '');
+        if (!s) return { ok: false, error: 'empty' };
+        if (/[^0-9.+\-*/()]/.test(s)) return { ok: false, error: 'syntax' };
+
+        let i = 0;
+        let divZero = false;
+
+        const parseExpr = () => {
+          let val = parseTerm();
+          while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+            const op = s[i++];
+            const rhs = parseTerm();
+            val = op === '+' ? val + rhs : val - rhs;
+          }
+          return val;
+        };
+
+        const parseTerm = () => {
+          let val = parseUnary();
+          while (i < s.length && (s[i] === '*' || s[i] === '/')) {
+            const op = s[i++];
+            const rhs = parseUnary();
+            if (op === '/') {
+              if (Math.abs(rhs) < 1e-12) { divZero = true; return NaN; }
+              val = val / rhs;
+            } else {
+              val = val * rhs;
+            }
+          }
+          return val;
+        };
+
+        const parseUnary = () => {
+          if (s[i] === '+') { i++; return parseUnary(); }
+          if (s[i] === '-') { i++; return -parseUnary(); }
+          return parsePrimary();
+        };
+
+        const parsePrimary = () => {
+          if (s[i] === '(') {
+            i++;
+            const val = parseExpr();
+            if (s[i] !== ')') return NaN;
+            i++;
+            return val;
+          }
+          const start = i;
+          let hasDot = false;
+          while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) {
+            if (s[i] === '.') {
+              if (hasDot) return NaN;
+              hasDot = true;
+            }
+            i++;
+          }
+          if (i === start) return NaN;
+          const numStr = s.slice(start, i);
+          if (numStr === '.') return NaN;
+          return Number(numStr);
+        };
+
+        const result = parseExpr();
+        if (divZero) return { ok: false, error: 'div0' };
+        if (i !== s.length || !Number.isFinite(result)) return { ok: false, error: 'syntax' };
+        return { ok: true, value: Math.round(result * 100) / 100 };
+      };
+
+      const closeCalc = () => {
+        el('calc-panel').classList.add('hidden');
+        el('btn-toggle-calc').setAttribute('aria-expanded', 'false');
+        el('calc-hint').classList.add('hidden');
+      };
+
+      const updateCalcPreview = () => {
+        const expr = el('calc-expr').value.trim();
+        const preview = el('calc-preview');
+        const hint = el('calc-hint');
+        if (!expr) { preview.textContent = '= 0'; hint.classList.add('hidden'); return; }
+        const res = evalArithmetic(expr, true);
+        if (res.ok) {
+          preview.textContent = `= ${fmt.format(res.value)}`;
+          hint.classList.add('hidden');
+        } else if (res.error === 'div0') {
+          preview.textContent = '錯誤';
+          hint.textContent = '無法除以 0';
+          hint.classList.remove('hidden');
+        } else {
+          preview.textContent = '…';
+          hint.textContent = '請檢查算式格式';
+          hint.classList.remove('hidden');
+        }
+      };
+
+      const openCalc = () => {
+        const currentAmt = el('input-amount').value.trim();
+        if (currentAmt) el('calc-expr').value = currentAmt;
+        el('calc-panel').classList.remove('hidden');
+        el('btn-toggle-calc').setAttribute('aria-expanded', 'true');
+        updateCalcPreview();
+        el('calc-expr').focus();
+      };
+
+      el('btn-toggle-calc').addEventListener('click', () => {
+        if (el('calc-panel').classList.contains('hidden')) openCalc();
+        else closeCalc();
+      });
+
+      el('calc-expr').addEventListener('input', updateCalcPreview);
+      el('calc-expr').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const res = evalArithmetic(el('calc-expr').value);
+          if (res.ok) { el('calc-expr').value = String(res.value); updateCalcPreview(); }
+        }
+      });
+
+      el('calc-panel').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-calc]');
+        if (!btn) return;
+        const key = btn.dataset.calc;
+        const input = el('calc-expr');
+        const hint = el('calc-hint');
+        const expr = input.value;
+
+        if (key === 'clear') { input.value = ''; updateCalcPreview(); return; }
+        if (key === 'backspace') { input.value = expr.slice(0, -1); updateCalcPreview(); return; }
+        if (key === 'equals') {
+          const res = evalArithmetic(expr);
+          if (res.ok) { input.value = String(res.value); updateCalcPreview(); }
+          else { hint.textContent = res.error === 'div0' ? '無法除以 0' : '請檢查算式格式'; hint.classList.remove('hidden'); }
+          return;
+        }
+        if (key === 'apply') {
+          const res = evalArithmetic(expr, true);
+          if (!res.ok) { hint.textContent = res.error === 'div0' ? '無法除以 0' : '請輸入有效的算式'; hint.classList.remove('hidden'); return; }
+          if (res.value <= 0) { hint.textContent = '金額必須大於 0'; hint.classList.remove('hidden'); return; }
+          el('input-amount').value = String(res.value);
+          el('form-error').classList.add('hidden');
+          closeCalc();
+          return;
+        }
+
+        if (['+', '-', '×', '÷'].includes(key)) {
+          if (!expr) { if (key === '-') input.value = '-'; updateCalcPreview(); return; }
+          input.value = /[+\-×÷*/]$/.test(expr) ? expr.slice(0, -1) + key : expr + key;
+        } else if (key === '.') {
+          const lastNum = expr.split(/[+\-×÷*/()]/).pop() || '';
+          if (lastNum.includes('.')) return;
+          input.value = lastNum === '' ? expr + '0.' : expr + '.';
+        } else {
+          input.value = expr + key;
+        }
+        updateCalcPreview();
+      });
+
+      const resetForm = () => {
+        editingId = null;
+        el('form-heading').textContent = '新增支出';
+        el('submit-label').textContent = '加入帳本';
+        el('btn-cancel-edit').classList.add('hidden');
+        el('input-date').value = todayStr();
+        el('input-name').value = '';
+        el('input-amount').value = '';
+        el('form-error').classList.add('hidden');
+        closeCalc();
+        formSplit = 'equal';
+        updateFormSegments();
+      };
+
+      const startEdit = (id) => {
+        const rec = state.records.find(r => r.id === id);
+        if (!rec) return;
+        editingId = rec.id;
+        el('form-heading').textContent = '編輯支出';
+        el('submit-label').textContent = '儲存變更';
+        el('btn-cancel-edit').classList.remove('hidden');
+        el('input-date').value = rec.date;
+        el('input-name').value = rec.name;
+        el('input-amount').value = String(rec.amount);
+        el('form-error').classList.add('hidden');
+        closeCalc();
+        formPayer = rec.payer;
+        formSplit = rec.split;
+        updateFormSegments();
+        el('input-name').focus();
+        el('expense-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+
+      const downloadBlob = (content, filename, type) => {
+        try {
+          const blob = new Blob([content], { type });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const csvEscape = (v) => {
+        const s = String(v ?? '');
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+
+      document.querySelectorAll('[data-payer]').forEach(btn => {
+        btn.addEventListener('click', () => { formPayer = btn.dataset.payer; updateFormSegments(); });
+      });
+      document.querySelectorAll('[data-split]').forEach(btn => {
+        btn.addEventListener('click', () => { formSplit = btn.dataset.split; updateFormSegments(); });
+      });
+
+      el('btn-cancel-edit').addEventListener('click', resetForm);
+
+      el('expense-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = el('input-date').value.trim();
+        const name = el('input-name').value.trim();
+        const parsedAmount = evalArithmetic(el('input-amount').value);
+        const amount = parsedAmount.ok ? parsedAmount.value : NaN;
+        const err = el('form-error');
+
+        if (!date) { err.textContent = '請選擇日期'; err.classList.remove('hidden'); el('input-date').focus(); return; }
+        if (!name) { err.textContent = '請輸入項目名稱'; err.classList.remove('hidden'); el('input-name').focus(); return; }
+        if (!parsedAmount.ok) { err.textContent = parsedAmount.error === 'div0' ? '金額算式無法除以 0' : '請輸入有效的金額或算式'; err.classList.remove('hidden'); el('input-amount').focus(); return; }
+        if (!Number.isFinite(amount) || amount <= 0) { err.textContent = '請輸入大於 0 的金額'; err.classList.remove('hidden'); el('input-amount').focus(); return; }
+
+        err.classList.add('hidden');
+        const rounded = Math.round(amount * 100) / 100;
+        closeCalc();
+
+        if (editingId) {
+          const target = state.records.find(r => r.id === editingId);
+          let updatedCopy = null;
+          if (target) {
+            target.date = date; target.name = name; target.amount = rounded; target.payer = formPayer; target.split = formSplit;
+            updatedCopy = { ...target };
+            showToast('已更新記帳項目');
+          }
+          resetForm();
+          saveState();
+          renderAll();
+          if (updatedCopy) syncPush({ action: 'update', record: updatedCopy });
+        } else {
+          const newRec = { id: uid(), date, name, amount: rounded, payer: formPayer, split: formSplit, settled: false };
+          state.records.push(newRec);
+          state.isSample = false;
+          el('input-name').value = '';
+          el('input-amount').value = '';
+          el('input-name').focus();
+          showToast('已加入帳本');
+          saveState();
+          renderAll();
+          syncPush({ action: 'add', record: newRec });
+        }
+      });
+
+      const formatShortTime = () => {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+
+      const renderSyncBar = () => {
+        const dot = el('sync-dot');
+        const text = el('sync-text');
+        const refreshBtn = el('btn-sync-refresh');
+        dot.className = 'sync-dot';
+
+        if (!syncConfig.url) {
+          text.textContent = '本機模式 · 點此連結 Google 試算表';
+          refreshBtn.classList.add('hidden');
+          return;
+        }
+
+        refreshBtn.classList.remove('hidden');
+        if (syncStatus === 'syncing') {
+          dot.classList.add('syncing');
+          text.textContent = 'Google 試算表同步中…';
+        } else if (syncStatus === 'error') {
+          dot.classList.add('error');
+          text.textContent = '同步失敗（已暫存本機）· 點此重試或檢查設定';
+        } else if (syncStatus === 'connected') {
+          dot.classList.add('connected');
+          text.textContent = lastSyncTime ? `已同步 Google 試算表 · ${lastSyncTime}` : '已同步 Google 試算表';
+        } else {
+          text.textContent = '已連結 Google 試算表';
+        }
+      };
+
+      const updateSyncModalButtons = () => {
+        const hasUrl = Boolean(syncConfig.url);
+        el('btn-copy-share-link').classList.toggle('hidden', !hasUrl);
+        el('btn-push-local').classList.toggle('hidden', !hasUrl);
+        el('btn-disconnect-sync').classList.toggle('hidden', !hasUrl);
+      };
+
+      const setSyncModalMsg = (msg, isError = false) => {
+        const node = el('sync-modal-msg');
+        if (!msg) { node.classList.add('hidden'); return; }
+        node.textContent = msg;
+        node.style.color = isError ? 'var(--error)' : 'var(--success)';
+        node.classList.remove('hidden');
+      };
+
+      const applyRemotePayload = (data, opts = { clearSampleIfEmpty: false }) => {
+        if (data.names && typeof data.names === 'object') {
+          state.names = {
+            A: (String(data.names.A || '我').trim()) || '我',
+            B: (String(data.names.B || '你').trim()) || '你'
+          };
+          state.namesVersion = 3;
+        }
+        if (Array.isArray(data.records)) {
+          const remoteRecords = data.records
+            .filter(r => r && r.id && r.date && r.name && Number(r.amount) > 0)
+            .map(r => ({
+              id: String(r.id),
+              date: String(r.date),
+              name: String(r.name),
+              amount: Number(r.amount),
+              payer: r.payer === 'B' ? 'B' : 'A',
+              split: ['equal', 'other', 'self'].includes(r.split) ? r.split : 'equal',
+              settled: Boolean(r.settled)
+            }));
+
+          if (remoteRecords.length > 0) {
+            state.records = remoteRecords;
+            state.isSample = false;
+          } else if (opts.clearSampleIfEmpty && state.isSample) {
+            state.records = [];
+            state.isSample = false;
+          } else if (!opts.preserveLocalWhenEmpty) {
+            state.records = [];
+            state.isSample = false;
+          }
+        }
+        saveState();
+        renderAll();
+      };
+
+      const syncPull = async (cfg = syncConfig, opts = {}) => {
+        if (!cfg || !cfg.url) return { ok: false, error: '尚未設定網址' };
+        syncStatus = 'syncing';
+        renderSyncBar();
+        try {
+          const qs = new URLSearchParams({ action: 'list', _: String(Date.now()) });
+          if (cfg.token) qs.set('token', cfg.token);
+          const sep = cfg.url.includes('?') ? '&' : '?';
+          const res = await fetch(`${cfg.url}${sep}${qs.toString()}`, { method: 'GET', redirect: 'follow' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data || !data.ok) throw new Error(data?.error || '回應格式錯誤');
+          syncStatus = 'connected';
+          lastSyncTime = formatShortTime();
+          applyRemotePayload(data, {
+            clearSampleIfEmpty: Boolean(opts.clearSampleIfEmpty),
+            preserveLocalWhenEmpty: Boolean(opts.preserveLocalWhenEmpty)
+          });
+          renderSyncBar();
+          return { ok: true, count: Array.isArray(data.records) ? data.records.length : 0 };
+        } catch (err) {
+          syncStatus = 'error';
+          renderSyncBar();
+          return { ok: false, error: String(err?.message || err) };
+        }
+      };
+
+      const syncPush = (payload) => {
+        if (!syncConfig || !syncConfig.url) return Promise.resolve({ ok: false, skipped: true });
+        syncQueue = syncQueue.then(async () => {
+          syncStatus = 'syncing';
+          renderSyncBar();
+          try {
+            const bodyObj = { ...payload };
+            if (syncConfig.token) bodyObj.token = syncConfig.token;
+            const res = await fetch(syncConfig.url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(bodyObj),
+              redirect: 'follow'
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (!data || !data.ok) throw new Error(data?.error || '同步失敗');
+            syncStatus = 'connected';
+            lastSyncTime = formatShortTime();
+            if (Array.isArray(data.records)) {
+              applyRemotePayload(data, { clearSampleIfEmpty: false, preserveLocalWhenEmpty: false });
+            } else {
+              renderSyncBar();
+            }
+            return { ok: true };
+          } catch (err) {
+            syncStatus = 'error';
+            renderSyncBar();
+            showToast('雲端同步失敗，已暫存於本機');
+            return { ok: false, error: String(err?.message || err) };
+          }
+        });
+        return syncQueue;
+      };
+
+      el('records-container').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id } = btn.dataset;
+        if (action === 'edit') { pendingDeleteId = null; startEdit(id); renderList(); }
+        else if (action === 'delete') { pendingDeleteId = id; renderList(); }
+        else if (action === 'cancel-delete') { pendingDeleteId = null; renderList(); }
+        else if (action === 'confirm-delete') {
+          state.records = state.records.filter(r => r.id !== id);
+          if (editingId === id) resetForm();
+          pendingDeleteId = null;
+          saveState();
+          renderAll();
+          showToast('已刪除該筆紀錄');
+          syncPush({ action: 'delete', id });
+        } else if (action === 'toggle-settled') {
+          const rec = state.records.find(r => r.id === id);
+          if (rec) {
+            rec.settled = !rec.settled;
+            saveState();
+            renderAll();
+            showToast(rec.settled ? '已標記為結清' : '已恢復為未結清');
+            syncPush({ action: 'toggleSettled', id: rec.id, settled: rec.settled });
+          }
+        }
+      });
+
+      ['filter-search', 'filter-month', 'filter-payer', 'filter-status'].forEach(id => {
+        const rerender = () => { pendingDeleteId = null; renderSummary(); renderList(); };
+        el(id).addEventListener('input', rerender);
+        el(id).addEventListener('change', rerender);
+      });
+
+      el('btn-toggle-filters').addEventListener('click', () => {
+        el('filter-controls').classList.toggle('open');
+      });
+
+      el('btn-settle-up').addEventListener('click', () => {
+        const unsettled = getUnsettledInScope();
+        if (unsettled.length === 0) return;
+        const m = computeMetrics(unsettled);
+        let msg = `將目前 ${unsettled.length} 筆未結清項目全部標記為已結清`;
+        if (Math.abs(m.netB_owes_A) >= 0.005) {
+          const from = m.netB_owes_A > 0 ? state.names.B : state.names.A;
+          const to = m.netB_owes_A > 0 ? state.names.A : state.names.B;
+          msg = `確認 ${from} 已支付給 ${to} ${fmtMoney(m.netB_owes_A)}？將標記 ${unsettled.length} 筆為已結清。`;
+        }
+        el('settle-confirm-text').textContent = msg;
+        el('settle-confirm-bar').classList.remove('hidden');
+      });
+
+      el('btn-cancel-settle').addEventListener('click', () => el('settle-confirm-bar').classList.add('hidden'));
+      el('btn-confirm-settle').addEventListener('click', () => {
+        const unsettled = getUnsettledInScope();
+        const ids = unsettled.map(r => r.id);
+        unsettled.forEach(r => { r.settled = true; });
+        el('settle-confirm-bar').classList.add('hidden');
+        saveState();
+        renderAll();
+        showToast(`已結清 ${unsettled.length} 筆帳務`);
+        syncPush({ action: 'settleBatch', ids });
+      });
+
+      el('btn-clear-sample').addEventListener('click', () => {
+        state.records = [];
+        state.isSample = false;
+        saveState();
+        renderAll();
+        showToast('已清空範例資料');
+      });
+
+      el('btn-export-csv').addEventListener('click', () => {
+        const rows = getFilteredRecords();
+        if (rows.length === 0) { showToast('目前沒有可匯出的資料'); return; }
+        const header = ['日期', '名稱', '金額', '付款人', '分攤方式', '狀態'];
+        const lines = [
+          header.join(','),
+          ...rows.map(r => [r.date, r.name, r.amount, state.names[r.payer], SPLIT_LABELS[r.split], r.settled ? '已結清' : '未結清'].map(csvEscape).join(','))
+        ];
+        showToast(downloadBlob('\uFEFF' + lines.join('\r\n'), `雙人記帳本_${todayStr()}.csv`, 'text/csv;charset=utf-8') ? '已匯出 CSV 檔案' : '匯出失敗');
+      });
+
+      const openSettings = () => {
+        el('setting-name-a').value = state.names.A;
+        el('setting-name-b').value = state.names.B;
+        el('setting-api-url').value = syncConfig.url;
+        el('setting-api-token').value = syncConfig.token;
+        setSyncModalMsg('');
+        updateSyncModalButtons();
+        el('clear-all-confirm').classList.add('hidden');
+        el('settings-modal').classList.remove('hidden');
+      };
+      const closeSettings = () => el('settings-modal').classList.add('hidden');
+
+      el('btn-open-settings').addEventListener('click', openSettings);
+      el('btn-sync-status').addEventListener('click', openSettings);
+      el('btn-sync-refresh').addEventListener('click', async () => {
+        const res = await syncPull();
+        showToast(res.ok ? `已同步（共 ${res.count} 筆）` : '同步失敗，請檢查網路或網址');
+      });
+      el('btn-close-settings').addEventListener('click', closeSettings);
+      el('btn-cancel-settings').addEventListener('click', closeSettings);
+      el('settings-modal').addEventListener('click', (e) => { if (e.target === el('settings-modal')) closeSettings(); });
+
+      el('btn-test-sync').addEventListener('click', async () => {
+        const url = el('setting-api-url').value.trim();
+        const token = el('setting-api-token').value.trim();
+        if (!url || !url.startsWith('https://script.google.com/')) {
+          setSyncModalMsg('請貼上正確的 Google Apps Script 網頁應用程式網址（以 https://script.google.com/ 開頭）。', true);
+          return;
+        }
+        const btn = el('btn-test-sync');
+        btn.disabled = true;
+        btn.textContent = '連線中…';
+        setSyncModalMsg('');
+
+        const testCfg = { url, token };
+        const hasRealLocal = !state.isSample && state.records.length > 0;
+        const res = await syncPull(testCfg, { clearSampleIfEmpty: true, preserveLocalWhenEmpty: hasRealLocal });
+
+        btn.disabled = false;
+        btn.textContent = '連線並同步';
+
+        if (!res.ok) {
+          syncStatus = syncConfig.url ? 'error' : 'off';
+          renderSyncBar();
+          setSyncModalMsg(`連線失敗：${res.error}。請確認部署權限已設為「所有人」。`, true);
+          return;
+        }
+
+        syncConfig = testCfg;
+        saveSyncConfig(syncConfig);
+        updateSyncModalButtons();
+        if (res.count === 0 && hasRealLocal) {
+          setSyncModalMsg(`連線成功！試算表目前為空白，可按「上傳本機紀錄」同步目前 ${state.records.length} 筆資料。`);
+        } else {
+          setSyncModalMsg(`連線成功！已同步試算表中的 ${res.count} 筆紀錄。`);
+        }
+        showToast('已連結 Google 試算表');
+      });
+
+      el('btn-push-local').addEventListener('click', async () => {
+        if (!syncConfig.url) return;
+        const btn = el('btn-push-local');
+        btn.disabled = true;
+        const res = await syncPush({ action: 'replaceAll', names: state.names, records: state.records });
+        btn.disabled = false;
+        if (res.ok) {
+          state.isSample = false;
+          saveState();
+          renderList();
+          setSyncModalMsg(`已將目前 ${state.records.length} 筆紀錄上傳至 Google 試算表。`);
+          showToast('已上傳至試算表');
+        } else {
+          setSyncModalMsg(`上傳失敗：${res.error || '請稍後再試'}`, true);
+        }
+      });
+
+      el('btn-copy-share-link').addEventListener('click', async () => {
+        if (!syncConfig.url) return;
+        const shareUrl = new URL(window.location.href.split('?')[0]);
+        shareUrl.searchParams.set('api', syncConfig.url);
+        if (syncConfig.token) shareUrl.searchParams.set('token', syncConfig.token);
+        const text = shareUrl.toString();
+        try {
+          await navigator.clipboard.writeText(text);
+          setSyncModalMsg('已複製分享網址！傳給另一支手機打開即可自動連線同一份帳本。');
+          showToast('已複製分享網址');
+        } catch {
+          setSyncModalMsg(`請手動複製：${text}`);
+        }
+      });
+
+      el('btn-disconnect-sync').addEventListener('click', () => {
+        syncConfig = { url: '', token: '' };
+        saveSyncConfig(syncConfig);
+        syncStatus = 'off';
+        lastSyncTime = '';
+        el('setting-api-url').value = '';
+        el('setting-api-token').value = '';
+        updateSyncModalButtons();
+        renderSyncBar();
+        setSyncModalMsg('已中斷連線，目前改回本機模式（試算表內的資料不會被刪除）。');
+        showToast('已中斷 Google 試算表連線');
+      });
+
+      el('btn-save-settings').addEventListener('click', () => {
+        state.names.A = el('setting-name-a').value.trim() || '我';
+        state.names.B = el('setting-name-b').value.trim() || '你';
+        state.namesVersion = 3;
+        saveState();
+        renderAll();
+        closeSettings();
+        showToast('已更新成員名稱');
+        syncPush({ action: 'saveNames', names: state.names });
+      });
+
+      el('btn-export-json').addEventListener('click', () => {
+        showToast(downloadBlob(JSON.stringify(state, null, 2), `雙人記帳本備份_${todayStr()}.json`, 'application/json') ? '已下載 JSON 備份' : '備份失敗');
+      });
+
+      el('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.records)) throw new Error('invalid');
+            state = {
+              names: { A: (parsed.names?.A || '我').trim() || '我', B: (parsed.names?.B || '你').trim() || '你' },
+              namesVersion: 3,
+              records: parsed.records
+                .filter(r => r && r.date && r.name && Number(r.amount) > 0)
+                .map(r => ({
+                  id: String(r.id || uid()),
+                  date: String(r.date),
+                  name: String(r.name),
+                  amount: Number(r.amount),
+                  payer: r.payer === 'B' ? 'B' : 'A',
+                  split: ['equal', 'other', 'self'].includes(r.split) ? r.split : 'equal',
+                  settled: Boolean(r.settled)
+                })),
+              isSample: false
+            };
+            saveState();
+            renderAll();
+            closeSettings();
+            showToast(`已匯入 ${state.records.length} 筆紀錄`);
+            syncPush({ action: 'replaceAll', names: state.names, records: state.records });
+          } catch {
+            showToast('無法讀取備份檔，請確認格式');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      el('btn-reset-demo').addEventListener('click', () => {
+        state.records = createDemoData();
+        state.isSample = true;
+        saveState();
+        renderAll();
+        closeSettings();
+        showToast('已載入範例資料');
+      });
+
+      el('btn-ask-clear-all').addEventListener('click', () => el('clear-all-confirm').classList.remove('hidden'));
+      el('btn-cancel-clear-all').addEventListener('click', () => el('clear-all-confirm').classList.add('hidden'));
+      el('btn-confirm-clear-all').addEventListener('click', () => {
+        state.records = [];
+        state.isSample = false;
+        resetForm();
+        saveState();
+        renderAll();
+        closeSettings();
+        showToast('已清空全部記帳資料');
+        syncPush({ action: 'replaceAll', names: state.names, records: [] });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!el('settings-modal').classList.contains('hidden')) closeSettings();
+          else if (!el('calc-panel').classList.contains('hidden')) closeCalc();
+          else if (pendingDeleteId) { pendingDeleteId = null; renderList(); }
+        }
+      });
+
+      // Auto-refresh when returning to the app on mobile
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && syncConfig.url && syncStatus !== 'syncing') {
+          syncPull();
+        }
+      });
+
+      el('input-date').value = todayStr();
+      renderSyncBar();
+      renderAll();
+      if (syncConfig.url) {
+        syncPull(syncConfig, { clearSampleIfEmpty: true });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "雙人記帳本",
+  "short_name": "雙人記帳本",
+  "description": "簡潔好用的雙人記帳網頁，支援日期、金額計算機與 Google 試算表即時同步。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#2d6a56",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
